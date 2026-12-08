@@ -4,11 +4,10 @@ from datetime import datetime, timezone
 
 from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-
+from geoalchemy2 import Geometry
 
 class Base(DeclarativeBase):
     pass
-
 
 class District(Base):
     __tablename__ = "districts"
@@ -18,12 +17,10 @@ class District(Base):
     name: Mapped[str] = mapped_column(String(64))
     lat: Mapped[float] = mapped_column(Float)
     lon: Mapped[float] = mapped_column(Float)
-    # Контур района: список [lat, lon]; приблизительный, заменяется GeoJSON из OSM
-    polygon: Mapped[list] = mapped_column(JSON)
+    polygon: Mapped[list] = mapped_column(JSON)  # GeoJSON контур района
     description: Mapped[str] = mapped_column(String(256), default="")
 
     stations: Mapped[list[Station]] = relationship(back_populates="district")
-
 
 class Station(Base):
     __tablename__ = "stations"
@@ -34,13 +31,11 @@ class Station(Base):
     district_id: Mapped[int] = mapped_column(ForeignKey("districts.id"))
     lat: Mapped[float] = mapped_column(Float)
     lon: Mapped[float] = mapped_column(Float)
-    # official — пост Росгидромета (эталон); community — общественный лазерный датчик
+    geom: Mapped[Geometry] = mapped_column(Geometry('POINT', srid=4326, spatial_index=False))
     kind: Mapped[str] = mapped_column(String(16), default="community")
-    # id датчика во внешнем источнике (для live-режима)
     external_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     district: Mapped[District] = relationship(back_populates="stations")
-
 
 class Measurement(Base):
     __tablename__ = "measurements"
@@ -48,20 +43,19 @@ class Measurement(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     station_id: Mapped[int] = mapped_column(ForeignKey("stations.id"), index=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, index=True)  # UTC, naive
+    ts: Mapped[datetime] = mapped_column(DateTime, index=True)
     pm25_raw: Mapped[float | None] = mapped_column(Float, nullable=True)
     pm10_raw: Mapped[float | None] = mapped_column(Float, nullable=True)
-    pm25: Mapped[float | None] = mapped_column(Float, nullable=True)  # после коррекции
+    pm25: Mapped[float | None] = mapped_column(Float, nullable=True)
     pm10: Mapped[float | None] = mapped_column(Float, nullable=True)
-    no2: Mapped[float | None] = mapped_column(Float, nullable=True)  # мкг/м3
-    bap_pdk: Mapped[float | None] = mapped_column(Float, nullable=True)  # бензпирен, доли ПДК
+    no2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    bap_pdk: Mapped[float | None] = mapped_column(Float, nullable=True)
     temp: Mapped[float | None] = mapped_column(Float, nullable=True)
     humidity: Mapped[float | None] = mapped_column(Float, nullable=True)
-    wind_speed: Mapped[float | None] = mapped_column(Float, nullable=True)  # м/с
-    wind_dir: Mapped[float | None] = mapped_column(Float, nullable=True)  # градусы
+    wind_speed: Mapped[float | None] = mapped_column(Float, nullable=True)
+    wind_dir: Mapped[float | None] = mapped_column(Float, nullable=True)
     aqi: Mapped[int | None] = mapped_column(Integer, nullable=True)
     source: Mapped[str] = mapped_column(String(24), default="simulator")
-
 
 class Subscription(Base):
     __tablename__ = "subscriptions"
@@ -73,7 +67,6 @@ class Subscription(Base):
     threshold: Mapped[int] = mapped_column(Integer, default=151)
     last_notified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_level: Mapped[int] = mapped_column(Integer, default=0)
-
 
 class Feedback(Base):
     __tablename__ = "feedback"

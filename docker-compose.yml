@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgis/postgis:15-3.3
+    container_name: nvkz_postgres
+    environment:
+      POSTGRES_USER: nvkz_user
+      POSTGRES_PASSWORD: nvkz_password
+      POSTGRES_DB: clean_nvkz
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: always
+
+volumes:
+  postgres_data:
