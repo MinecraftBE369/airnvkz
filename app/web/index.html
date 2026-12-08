@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Воздух Новокузнецка</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="panel" id="panel">
+    <header>
+      <h1>Воздух Новокузнецка</h1>
+      <p class="sub">Качество воздуха по районам · обновлено <span id="updated">—</span></p>
+    </header>
+    <div id="banner" class="banner" hidden></div>
+
+    <section>
+      <h2>Районы</h2>
+      <ul id="districts" class="districts"></ul>
+    </section>
+
+    <section id="detail" class="detail" hidden>
+      <div class="detail-head">
+        <div class="aqi-badge" id="d-aqi">—</div>
+        <div>
+          <h2 id="d-name">—</h2>
+          <div id="d-label" class="label">—</div>
+        </div>
+      </div>
+      <p id="d-advice" class="advice"></p>
+      <p id="d-desc" class="desc"></p>
+      <dl class="metrics" id="d-metrics"></dl>
+      <div class="hist-head">
+        <h3>История</h3>
+        <div class="seg" id="range">
+          <button data-h="24">24 ч</button><button data-h="48" class="on">48 ч</button><button data-h="72">72 ч</button>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart"></canvas></div>
+      <div class="daynight" id="daynight"></div>
+      <p class="hint">Тёмные полосы — ночь (21:00–09:00 местного времени).</p>
+    </section>
+
+    <section>
+      <h2>Шкала AQI</h2>
+      <ul class="scale" id="scale"></ul>
+    </section>
+
+    <section class="fb">
+      <h2>Отзыв о сервисе</h2>
+      <form id="fb-form">
+        <textarea id="fb-text" rows="3" maxlength="2000" placeholder="Что удобно, чего не хватает?" required minlength="3"></textarea>
+        <button type="submit">Отправить</button>
+        <span id="fb-status" class="hint"></span>
+      </form>
+    </section>
+    <footer class="hint" id="footer"></footer>
+  </aside>
+
+  <main class="map-wrap">
+    <div id="map"></div>
+    <div class="layers" id="layers">
+      <label><input type="checkbox" id="l-poly" checked> Районы</label>
+      <label><input type="checkbox" id="l-heat"> Тепловая карта (IDW)</label>
+      <label><input type="checkbox" id="l-st" checked> Датчики</label>
+    </div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
