@@ -6,6 +6,7 @@
 """
 import math
 
+from geoalchemy2.elements import WKTElement
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -63,6 +64,15 @@ async def seed(session: AsyncSession) -> None:
         by_slug[slug] = d
     await session.flush()
     for code, name, slug, lat, lon, kind in STATIONS:
-        session.add(Station(code=code, name=name, district_id=by_slug[slug].id,
-                            lat=lat, lon=lon, kind=kind))
+        session.add(
+            Station(
+                code=code,
+                name=name,
+                district_id=by_slug[slug].id,
+                lat=lat,
+                lon=lon,
+                geom=WKTElement(f"POINT({lon} {lat})", srid=4326),
+                kind=kind,
+            )
+        )
     await session.commit()
