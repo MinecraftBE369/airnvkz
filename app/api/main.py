@@ -5,18 +5,23 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Form, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from geoalchemy2.elements import WKTElement
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.aqi import CATEGORIES
-from app.db.models import Feedback
+from app.db.models import CitizenReport, Feedback
 from app.db.session import SessionLocal
 from app.services import aggregator as agg
+from app.services.eco_route import build_eco_route
 from app.services.pipeline import bootstrap, poll
+from app.services.spatial import find_nearby_stations, get_citizen_reports_in_radius
+
+from app.collectors.fallback import collect_with_fallback
 
 log = logging.getLogger(__name__)
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -72,6 +77,64 @@ async def grid(nx: int = Query(40, ge=5, le=100), ny: int = Query(40, ge=5, le=1
 async def scale():
     return [{"key": c.key, "label": c.label, "color": c.color, "lo": c.lo, "hi": c.hi,
              "advice": c.advice} for c in CATEGORIES]
+
+
+@app.get("/api/nearby-stations")
+async def nearby_stations(
+    lat: float = Query(...),
+    lon: float = Query(...),
+    radius_km: float = Query(2.0, ge=0.1, le=10),
+    s: AsyncSession = Depends(get_session),
+):
+    """Найти станции в радиусе от точки."""
+    return await find_nearby_stations(s, lat, lon, radius_km)
+
+
+@app.get("/api/citizen-reports")
+async def citizen_reports(
+    lat: float = Query(...),
+    lon: float = Query(...),
+    radius_km: float = Query(5.0, ge=0.1, le=20),
+    status: str = Query("new"),
+    s: AsyncSession = Depends(get_session),
+):
+    """Получить жалобы в радиусе."""
+    return await get_citizen_reports_in_radius(s, lat, lon, radius_km, status)
+
+
+@app.post("/api/citizen-report", status_code=201)
+async def create_citizen_report(
+    lat: float = Form(...),
+    lon: float = Form(...),
+    description: str | None = Form(None),
+    photo_url: str | None = Form(None),
+    s: AsyncSession = Depends(get_session),
+):
+    """Создать жалобу (Гражданский контроль)."""
+    report = CitizenReport(
+        lat=lat,
+        lon=lon,
+        geom=WKTElement(f"POINT({lon} {lat})", srid=4326),
+        description=description,
+        photo_url=photo_url,
+    )
+    s.add(report)
+    await s.commit()
+    await s.refresh(report)
+    return {"id": report.id, "status": "created"}
+
+
+@app.get("/api/eco-route")
+async def eco_route(
+    start_lat: float = Query(...),
+    start_lon: float = Query(...),
+    end_lat: float = Query(...),
+    end_lon: float = Query(...),
+    max_detour_km: float = Query(2.0, ge=0.5, le=5),
+    s: AsyncSession = Depends(get_session),
+):
+    """Построить эко-маршрут."""
+    return await build_eco_route(s, start_lat, start_lon, end_lat, end_lon, max_detour_km)
 
 
 class FeedbackIn(BaseModel):

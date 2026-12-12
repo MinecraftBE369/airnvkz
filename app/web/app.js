@@ -3,8 +3,9 @@ const layers = { poly: L.layerGroup(), st: L.layerGroup(), heat: null };
 const $ = (id) => document.getElementById(id);
 
 const map = L.map("map", { zoomControl: true }).setView([53.775, 87.17], 11);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-  maxZoom: 18, attribution: "© OpenStreetMap, © CARTO",
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 }).addTo(map);
 layers.poly.addTo(map); layers.st.addTo(map);
 

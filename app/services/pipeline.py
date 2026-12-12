@@ -6,7 +6,6 @@ import logging
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from app.collectors.live import LiveCollector
 from app.collectors.simulator import SimulatorCollector
 from app.config import settings
 from app.db.models import Measurement, Station
@@ -16,13 +15,10 @@ from app.services.aggregator import ingest, utcnow
 
 log = logging.getLogger(__name__)
 simulator = SimulatorCollector()
-live = LiveCollector()
-
 
 async def _stations(session) -> list[Station]:
     return list((await session.execute(
         select(Station).options(selectinload(Station.district)))).scalars())
-
 
 async def bootstrap() -> None:
     await init_db()
@@ -35,12 +31,10 @@ async def bootstrap() -> None:
                 log.info("Backfill: %d измерений", n)
     await poll()
 
-
 async def poll() -> int:
     async with SessionLocal() as s:
         stations = await _stations(s)
-        collector = simulator if settings.data_mode == "simulator" else live
-        readings = await collector.fetch(stations, utcnow())
+        readings = await simulator.fetch(stations, utcnow())
         n = await ingest(s, readings)
-        log.info("Poll (%s): %d новых измерений", settings.data_mode, n)
+        log.info("Poll: %d новых измерений", n)
         return n

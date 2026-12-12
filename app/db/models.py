@@ -75,3 +75,35 @@ class Feedback(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     channel: Mapped[str] = mapped_column(String(16), default="bot")
     text: Mapped[str] = mapped_column(String(2000))
+
+class CitizenReport(Base):
+    """Жалобы от горожан (Гражданский контроль)."""
+    __tablename__ = "citizen_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+    geom: Mapped[Geometry] = mapped_column(
+        Geometry('POINT', srid=4326, spatial_index=False), nullable=False
+    )
+    photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    description: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="new")  # new/reviewed/dismissed
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None)
+    )
+
+class EcoRoutePoint(Base):
+    """Точки эко-маршрута (промежуточные waypoints)."""
+    __tablename__ = "eco_route_points"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+    geom: Mapped[Geometry] = mapped_column(
+        Geometry('POINT', srid=4326, spatial_index=False), nullable=False
+    )
+    aqi: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None)
+    )

@@ -1,12 +1,8 @@
-"""Расчёт AQI (по методике US EPA, кусочно-линейная интерполяция).
-
-PM2.5 и PM10 — мкг/м3 (суточные/скользящие значения),
-NO2 — мкг/м3 (пороги EPA в ppb пересчитаны коэффициентом 1.88).
-Бензпирен в AQI не входит (нет стандартной шкалы) — выводится в долях ПДК.
-"""
+"""Расчёт NVKZ-AQI с учётом режима НМУ (Чёрное небо)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 # (conc_lo, conc_hi, aqi_lo, aqi_hi)
 _PM25 = [(0, 9.0, 0, 50), (9.1, 35.4, 51, 100), (35.5, 55.4, 101, 150),
@@ -18,15 +14,6 @@ _NO2 = [(0, 100, 0, 50), (101, 188, 51, 100), (189, 677, 101, 150),
 
 BREAKPOINTS = {"pm25": _PM25, "pm10": _PM10, "no2": _NO2}
 
-# Ориентиры ПДК, мкг/м3 (СанПиН 1.2.3685-21): максимально разовая и среднесуточная
-PDK = {
-    "pm25": {"max_single": 160.0, "daily": 35.0},
-    "pm10": {"max_single": 300.0, "daily": 60.0},
-    "no2": {"max_single": 200.0, "daily": 40.0},
-    "bap": {"daily": 0.001},  # мкг/м3 (1 нг/м3), среднегодовая — для информации
-}
-
-
 @dataclass(frozen=True)
 class Category:
     key: str
@@ -36,24 +23,20 @@ class Category:
     lo: int
     hi: int
 
-
 CATEGORIES = [
-    Category("good", "Чисто", "#2e9e4f", "Воздух чистый. Можно открывать окна и гулять.", 0, 50),
-    Category("moderate", "Умеренно", "#e6c200", "Возможен дискомфорт для аллергиков и астматиков.", 51, 100),
+    Category("good", "Чисто", "#2e9e4f", "Воздух чистый. Можно открывать окна.", 0, 50),
+    Category("moderate", "Умеренно", "#e6c200", "Возможен дискомфорт для аллергиков.", 51, 100),
     Category("sensitive", "Вредно для чувствительных", "#f08a24",
-             "Детям, пожилым и людям с болезнями лёгких и сердца стоит сократить время на улице.", 101, 150),
-    Category("unhealthy", "Опасно", "#d63a2f",
-             "Режим «Чёрного неба». Ограничьте прогулки, закройте окна, используйте респиратор N95/FFP2 и очиститель воздуха.",
-             151, 200),
+             "Детям и пожилым сократить время на улице.", 101, 150),
+    Category("unhealthy", "Опасно (Чёрное небо)", "#d63a2f",
+             "Режим НМУ. Закройте окна, используйте респиратор.", 151, 200),
     Category("very_unhealthy", "Очень опасно", "#8e3fa0",
-             "Оставайтесь в помещении, не проветривайте, при необходимости выхода — респиратор FFP2/FFP3.", 201, 300),
+             "Оставайтесь в помещении, не проветривайте.", 201, 300),
     Category("hazardous", "Чрезвычайно опасно", "#7a1f2b",
-             "Избегайте любого пребывания на улице. Обратитесь к врачу при ухудшении самочувствия.", 301, 500),
+             "Избегайте любого пребывания на улице.", 301, 500),
 ]
 
-
 def sub_index(pollutant: str, conc: float | None) -> int | None:
-    """AQI по одному загрязнителю; None, если данных нет."""
     if conc is None or conc < 0:
         return None
     table = BREAKPOINTS[pollutant]
@@ -63,18 +46,55 @@ def sub_index(pollutant: str, conc: float | None) -> int | None:
             return round((i_hi - i_lo) / (c_hi - c_lo) * (c - c_lo) + i_lo)
     return 500
 
-
-def compute_aqi(pm25: float | None = None, pm10: float | None = None,
-                no2: float | None = None) -> tuple[int | None, str | None]:
-    """Итоговый AQI = максимум по загрязнителям. Возвращает (aqi, доминирующий загрязнитель)."""
-    subs = {"pm25": sub_index("pm25", pm25), "pm10": sub_index("pm10", pm10),
-            "no2": sub_index("no2", no2)}
+def compute_nvkz_aqi(
+    pm25: float | None = None,
+    pm10: float | None = None,
+    no2: float | None = None,
+    bap_pdk: float | None = None,
+    nmu_active: bool = False,
+    humidity: float | None = None
+) -> tuple[int | None, str | None]:
+    """
+    NVKZ-AQI с учётом:
+    - режима НМУ (минимальный AQI = 151 если активен)
+    - коррекции PM2.5 при влажности >85%
+    - бензпирена (вес 1.5 в режиме НМУ)
+    """
+    # Коррекция PM2.5 по влажности
+    if pm25 is not None and humidity is not None and humidity > 85:
+        correction_factor = 1 + 0.25 * (humidity / 100) ** 5
+        pm25_corrected = pm25 / correction_factor
+        log.info(f"Коррекция PM2.5: {pm25} -> {pm25_corrected} (влажность {humidity}%)")
+    else:
+        pm25_corrected = pm25
+    
+    # Базовый AQI
+    subs = {
+        "pm25": sub_index("pm25", pm25_corrected),
+        "pm10": sub_index("pm10", pm10),
+        "no2": sub_index("no2", no2)
+    }
     subs = {k: v for k, v in subs.items() if v is not None}
+    
     if not subs:
         return None, None
-    dom = max(subs, key=subs.get)
-    return subs[dom], dom
-
+    
+    aqi = max(subs.values())
+    dominant = max(subs, key=subs.get)
+    
+    # Режим НМУ: минимальный AQI = 151
+    if nmu_active and aqi < 151:
+        aqi = 151
+        dominant = "nmu_forced"
+    
+    # Бензпирен: вес 1.5 в режиме НМУ
+    if bap_pdk is not None and nmu_active:
+        bap_aqi = min(round(bap_pdk * 100 * 1.5), 500)
+        if bap_aqi > aqi:
+            aqi = bap_aqi
+            dominant = "bap"
+    
+    return aqi, dominant
 
 def category(aqi: int | None) -> Category | None:
     if aqi is None:
@@ -84,6 +104,9 @@ def category(aqi: int | None) -> Category | None:
             return c
     return CATEGORIES[-1]
 
-
 def is_black_sky(aqi: int | None, threshold: int = 151) -> bool:
     return aqi is not None and aqi >= threshold
+
+# Алиас для совместимости с aggregator.py из макета
+def compute_aqi(pm25=None, pm10=None, no2=None):
+    return compute_nvkz_aqi(pm25=pm25, pm10=pm10, no2=no2)
