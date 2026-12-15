@@ -10,4 +10,8 @@ class Settings(BaseSettings):
     web_base_url: str = "http://localhost:8000"
     black_sky_aqi: int = 151
 
+    # API ключи (опциональные)
+    owm_api_key: str | None = None
+    waqi_api_key: str | None = None
+
 settings = Settings()
