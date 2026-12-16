@@ -1,6 +1,32 @@
+@"
+# Окружение и секреты
 .env
-__pycache__/
-*.pyc
+.env.*
 .venv/
-alembic/versions/__pycache__/
-data/*.db
+venv/
+env/
+
+# Локальные базы данных
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Python и кэш тестов
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE и система
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Документы и временные файлы
+*.docx
+*.log
+"@ | Set-Content -Path .gitignore -Encoding UTF8
