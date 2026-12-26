@@ -9,3 +9,6 @@ pydantic-settings==2.5.2
 geoalchemy2==0.15.2
 alembic==1.13.2
 numpy>=1.26
+python-multipart
+aiogram
+sqlalchemy
